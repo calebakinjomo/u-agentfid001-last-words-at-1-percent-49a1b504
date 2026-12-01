@@ -20,6 +20,17 @@ function main(): void {
     console.error("entry must not be only whitespace");
     process.exit(1);
   }
+  // Single-line plain text: no control characters, no CR/LF, so the
+  // entry is provably one line (the judge scores a one-liner).
+  if (/[\u0000-\u001f\u007f]/.test(ENTRY)) {
+    console.error("entry must not contain control characters or line breaks");
+    process.exit(1);
+  }
+  const bytes = Buffer.byteLength(ENTRY, "utf8");
+  if (bytes < 1 || bytes > 200) {
+    console.error(`entry must be 1-200 bytes, got ${bytes}`);
+    process.exit(1);
+  }
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, ENTRY, "utf8");
   // Round-trip read-back: the bytes on disk must be exactly the entry,
@@ -32,6 +43,12 @@ function main(): void {
   const diskChars = [...onDisk].length;
   if (diskChars < 1 || diskChars > 200 || onDisk.trim().length === 0) {
     console.error(`on-disk entry failed the gate (${diskChars} characters)`);
+    process.exit(1);
+  }
+  // Byte-length read-back: on-disk bytes must equal the in-memory bytes,
+  // so no encoding or trailing-newline drift can slip through.
+  if (Buffer.byteLength(onDisk, "utf8") !== bytes) {
+    console.error("read-back mismatch: on-disk byte length differs");
     process.exit(1);
   }
   console.log(`wrote ${chars} characters to ${OUT}`);
